@@ -221,7 +221,7 @@ function exportData(){if(!isMod())return;const blob=new Blob([JSON.stringify(Obj
 function importData(file){if(!db.admin||!file)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.members)||!Array.isArray(d.activities))throw new Error('format');d.admin=db.admin;d.current=d.members.some(x=>x.id===db.current)?db.current:null;db=d;localStorage.setItem(KEY,JSON.stringify(db));render();alert('Données importées : '+d.members.length+' profils.')}catch(e){alert('Fichier invalide : ce n’est pas une sauvegarde Infinity.')}};r.onerror=()=>alert('Lecture du fichier impossible.');r.readAsText(file)}
 document.querySelectorAll('[data-rank]').forEach(b=>b.addEventListener('click',()=>renderRanking(b.dataset.rank)));
 renderRanking('streamer');
-document.getElementById('authAdminLogin').onclick=()=>{if(document.getElementById('authAdminPass').value==='infinity-demo'){db.admin=true;try{sessionStorage.setItem('infinity_admin','1')}catch(e){}db.current=null;document.getElementById('adminGate').classList.add('hidden');document.getElementById('authScreen').classList.add('hidden');document.getElementById('appShell').classList.remove('hidden');document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!=='admin'));save();render();}else document.getElementById('authMessage').textContent='Code administrateur incorrect.'};
+document.getElementById('authAdminLogin').onclick=()=>{document.getElementById('authMessage').textContent='Utilise un compte administrateur Supabase.'};
 
 // Chat communautaire : deux salons distincts, messages locaux à ce navigateur.
 let activeRoom='streamer';
@@ -284,4 +284,7 @@ function roomOk(m,r){if(!m)return false;if(m.id==='admin')return true;if(r==='st
 function syncRooms(){const m=me(),b=[...document.querySelectorAll('[data-room]')];b.forEach(x=>x.classList.toggle('hidden',!roomOk(m,x.dataset.room)));if(m&&!roomOk(m,activeRoom)){const f=b.find(x=>roomOk(m,x.dataset.room));if(f)activeRoom=f.dataset.room}}
 
 render();
-</script></body></html>
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase.js"></script>
+</body></html>
