@@ -214,7 +214,7 @@
         item.member === cloudProfile.id || (db.admin && item.member === 'admin'));
       const [profilesResult, recordsResult] = await Promise.all([
         client.from('profiles')
-          .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,created_at')
+          .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,discord_linked,created_at')
           .order('created_at', { ascending: false }),
         client.from('team_records')
           .select('id,kind,owner_id,data,status')
@@ -331,7 +331,7 @@
   window.persistTeamData = persistTeamData;
 
   const signupNotice = document.querySelector('#signupCard .notice');
-  if (signupNotice) signupNotice.textContent = 'Les demandes et les données de l’équipe sont partagées en ligne.';
+  if (signupNotice) signupNotice.textContent = 'Ta demande sera envoyée à l’équipe pour validation.';
 
   async function pseudoEmail(pseudo) {
     const bytes = new TextEncoder().encode(pseudo.trim().normalize('NFKC').toLocaleLowerCase('fr'));
@@ -351,6 +351,7 @@
       isAdmin: profile.is_admin,
       discordUsername: profile.discord_username,
       discordAvatar: profile.discord_avatar,
+      discordLinked: profile.discord_linked,
       created: Date.parse(profile.created_at) || Date.now()
     };
   }
@@ -364,9 +365,9 @@
       status.textContent = 'Connecte-toi au site pour gérer ta liaison Discord.';
       return;
     }
-    if (profile.discord_avatar) {
+    if (profile.discord_linked || profile.discord_avatar || profile.discord_username) {
       $('discordPrompt')?.classList.add('hidden');
-      status.textContent = `Compte Discord lié${profile.discord_username ? ` : ${profile.discord_username}` : ''}. Ta photo s’affiche dans les concours.`;
+      status.textContent = `Compte Discord lié${profile.discord_username ? ` : ${profile.discord_username}` : ''}.${profile.discord_avatar ? ' Ta photo s’affiche sur le site.' : ' Discord n’a pas encore fourni de photo de profil.'}`;
       button.textContent = 'Reconnecter Discord';
     } else {
       status.textContent = 'Aucun compte Discord lié. Autorise Discord pour afficher ta photo de profil.';
@@ -375,7 +376,7 @@
   }
 
   function maybePromptDiscord(profile) {
-    if (profile.discord_avatar) return;
+    if (profile.discord_linked || profile.discord_avatar || profile.discord_username) return;
     const promptKey = `infinity_discord_prompt_seen_${profile.id}`;
     try {
       if (localStorage.getItem(promptKey) === '1') return;
@@ -415,12 +416,14 @@
     save();
     document.querySelector('.tab[data-tab="accueil"]')?.click();
     maybePromptDiscord(profile);
+    document.body.classList.add('session-welcome');
+    window.setTimeout(() => document.body.classList.remove('session-welcome'), 1600);
   }
 
   async function getProfile(userId) {
     const { data, error } = await client
       .from('profiles')
-      .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,created_at')
+      .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,discord_linked,created_at')
       .eq('id', userId)
       .maybeSingle();
     if (error) throw error;
@@ -636,7 +639,7 @@
     cloudLoad = (async () => {
       const { data, error } = await client
         .from('profiles')
-        .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,created_at')
+        .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,discord_linked,created_at')
         .order('created_at', { ascending: false });
       if (error) {
         pending.innerHTML = '<div class="empty">Impossible de charger les profils Supabase : ' + esc(profileError(error)) + '</div>';

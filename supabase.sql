@@ -45,6 +45,7 @@ create unique index if not exists profiles_pseudo_lower_unique
 alter table public.profiles enable row level security;
 alter table public.profiles add column if not exists discord_username text;
 alter table public.profiles add column if not exists discord_avatar text;
+alter table public.profiles add column if not exists discord_linked boolean not null default false;
 revoke all on public.profiles from anon, authenticated;
 grant select, update on public.profiles to authenticated;
 
@@ -132,6 +133,7 @@ declare
   discord_data jsonb;
   avatar_url text;
   discord_name text;
+  discord_is_linked boolean;
 begin
   select identity.identity_data into discord_data
   from auth.identities identity
@@ -139,6 +141,11 @@ begin
     and identity.provider = 'discord'
   order by identity.updated_at desc nulls last
   limit 1;
+  discord_is_linked := exists (
+    select 1 from auth.identities identity
+    where identity.user_id = new.id
+      and identity.provider = 'discord'
+  );
 
   discord_name := coalesce(
     discord_data ->> 'full_name',
@@ -157,10 +164,12 @@ begin
   end if;
   update public.profiles
   set discord_username = left(discord_name, 80),
-      discord_avatar = avatar_url
+      discord_avatar = avatar_url,
+      discord_linked = discord_is_linked
   where id = new.id
     and (discord_username is distinct from left(discord_name, 80)
-      or discord_avatar is distinct from avatar_url);
+      or discord_avatar is distinct from avatar_url
+      or discord_linked is distinct from discord_is_linked);
   return new;
 end;
 $$;
@@ -194,10 +203,12 @@ begin
 
   update public.profiles
   set discord_username = left(discord_name, 80),
-      discord_avatar = avatar_url
+      discord_avatar = avatar_url,
+      discord_linked = true
   where id = new.user_id
     and (discord_username is distinct from left(discord_name, 80)
-      or discord_avatar is distinct from avatar_url);
+      or discord_avatar is distinct from avatar_url
+      or discord_linked is distinct from true);
   return new;
 end;
 $$;
@@ -218,7 +229,8 @@ set discord_username = left(coalesce(
         ~ '^https://(cdn\.discordapp\.com|media\.discordapp\.net)/'
       then coalesce(identity.identity_data ->> 'avatar_url', identity.identity_data ->> 'picture')
       else null
-    end
+    end,
+    discord_linked = true
 from auth.identities identity
 where identity.user_id = profile.id
   and identity.provider = 'discord';
