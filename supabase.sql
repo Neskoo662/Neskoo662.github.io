@@ -129,16 +129,32 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  avatar_url text := new.raw_user_meta_data ->> 'avatar_url';
-  discord_name text := coalesce(
+  discord_data jsonb;
+  avatar_url text;
+  discord_name text;
+begin
+  select identity.identity_data into discord_data
+  from auth.identities identity
+  where identity.user_id = new.id
+    and identity.provider = 'discord'
+  order by identity.updated_at desc nulls last
+  limit 1;
+
+  discord_name := coalesce(
+    discord_data ->> 'full_name',
+    discord_data ->> 'name',
+    discord_data ->> 'user_name',
     new.raw_user_meta_data ->> 'full_name',
     new.raw_user_meta_data ->> 'name'
   );
-begin
+  avatar_url := coalesce(
+    discord_data ->> 'avatar_url',
+    discord_data ->> 'picture',
+    new.raw_user_meta_data ->> 'avatar_url'
+  );
   if avatar_url !~ '^https://(cdn\.discordapp\.com|media\.discordapp\.net)/' then
     avatar_url := null;
   end if;
-
   update public.profiles
   set discord_username = left(discord_name, 80),
       discord_avatar = avatar_url
@@ -153,6 +169,59 @@ drop trigger if exists sync_discord_profile on auth.users;
 create trigger sync_discord_profile
   after update of raw_user_meta_data on auth.users
   for each row execute function public.sync_discord_profile();
+
+create or replace function public.sync_discord_identity_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  avatar_url text := coalesce(new.identity_data ->> 'avatar_url', new.identity_data ->> 'picture');
+  discord_name text := coalesce(
+    new.identity_data ->> 'full_name',
+    new.identity_data ->> 'name',
+    new.identity_data ->> 'user_name'
+  );
+begin
+  if new.provider <> 'discord' then
+    return new;
+  end if;
+
+  if avatar_url !~ '^https://(cdn\.discordapp\.com|media\.discordapp\.net)/' then
+    avatar_url := null;
+  end if;
+
+  update public.profiles
+  set discord_username = left(discord_name, 80),
+      discord_avatar = avatar_url
+  where id = new.user_id
+    and (discord_username is distinct from left(discord_name, 80)
+      or discord_avatar is distinct from avatar_url);
+  return new;
+end;
+$$;
+
+drop trigger if exists sync_discord_identity_profile on auth.identities;
+create trigger sync_discord_identity_profile
+  after insert or update on auth.identities
+  for each row execute function public.sync_discord_identity_profile();
+
+update public.profiles profile
+set discord_username = left(coalesce(
+      identity.identity_data ->> 'full_name',
+      identity.identity_data ->> 'name',
+      identity.identity_data ->> 'user_name'
+    ), 80),
+    discord_avatar = case
+      when coalesce(identity.identity_data ->> 'avatar_url', identity.identity_data ->> 'picture')
+        ~ '^https://(cdn\.discordapp\.com|media\.discordapp\.net)/'
+      then coalesce(identity.identity_data ->> 'avatar_url', identity.identity_data ->> 'picture')
+      else null
+    end
+from auth.identities identity
+where identity.user_id = profile.id
+  and identity.provider = 'discord';
 
 -- Après la première inscription avec ton pseudo, remplace TON_PSEUDO ci-dessous
 -- par ton pseudo et exécute cette requête pour obtenir les droits administrateur.

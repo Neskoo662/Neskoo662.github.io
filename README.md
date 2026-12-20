@@ -37,7 +37,7 @@ L’onglet **Paramètres** permet à chaque membre de choisir le thème clair ou
 
 ## Concours et profils Discord
 
-1. Exécute de nouveau `supabase.sql` dans le SQL Editor Supabase. Il ajoute les concours et les champs de profil Discord sans effacer les comptes.
+1. Exécute de nouveau `supabase.sql` dans le SQL Editor Supabase. Il ajoute les concours et les champs de profil Discord sans effacer les comptes, et synchronise aussi les identités Discord déjà liées.
 2. Dans le [portail développeur Discord](https://discord.com/developers/applications), crée une application et copie son identifiant et son secret OAuth.
 3. Dans Supabase → **Authentication → Providers → Discord**, active Discord et colle l’identifiant et le secret. Utilise l’URL de retour affichée par Supabase dans la configuration OAuth de l’application Discord (pour ce projet : `https://imqdnzxzyjsohortrcyl.supabase.co/auth/v1/callback`).
 4. Dans Supabase → **Authentication → URL Configuration → Redirect URLs**, ajoute `https://neskoo662.github.io/**` et `https://neskoo662.github.io/infinitycmmanage/**`.
