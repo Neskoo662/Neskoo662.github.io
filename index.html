@@ -133,7 +133,7 @@ async function passwordHash(password,salt){
 }
 function makeSalt(){if(window.crypto&&crypto.getRandomValues)return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');return Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.assign({},db,{admin:false})))}catch(e){alert('Stockage du navigateur plein : l’enregistrement a échoué. Exporte une sauvegarde puis supprime des photos ou des anciennes données.')}render();if(window.persistTeamData)window.persistTeamData()};
-const ADMIN={id:'admin',pseudo:'Administrateur',tiktok:'',dept:'Admin',role:'Neskoo',roleStatus:'approved'};const me=()=>db.members.find(x=>x.id===db.current)||(db.admin?ADMIN:null);
+const ADMIN={id:'admin',pseudo:'Administrateur',tiktok:'',dept:'Admin',role:'Neskoo',roleStatus:'approved'};const me=()=>db.members.find(x=>x.id===db.current)||(db.admin?(db.members.find(x=>x.isAdmin)||ADMIN):null);
 const isElevatedRole=m=>!!m&&/Neskoo|Fondateur|gérant/i.test(m.role);
 const isNeskoo=m=>!!m&&/Neskoo/i.test(m.role);
 const isMod=()=>{const m=me();return !!db.admin||(!!m&&m.roleStatus==='approved'&&isElevatedRole(m))};
