@@ -24,10 +24,27 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in (
+    'Streamer test',
+    'Streamer confirmé',
+    'Référent streamer',
+    'CM test',
+    'CM confirmé',
+    'Référent CM',
+    'Gérant communication',
+    'Administrateur streamer cm',
+    'Fondateur',
+    'Neskoo'
+  ));
+
 create unique index if not exists profiles_pseudo_lower_unique
   on public.profiles (lower(pseudo));
 
 alter table public.profiles enable row level security;
+alter table public.profiles add column if not exists discord_username text;
+alter table public.profiles add column if not exists discord_avatar text;
 revoke all on public.profiles from anon, authenticated;
 grant select, update on public.profiles to authenticated;
 
@@ -105,6 +122,38 @@ create trigger create_infinity_profile
   after insert on auth.users
   for each row execute function public.create_infinity_profile();
 
+create or replace function public.sync_discord_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  avatar_url text := new.raw_user_meta_data ->> 'avatar_url';
+  discord_name text := coalesce(
+    new.raw_user_meta_data ->> 'full_name',
+    new.raw_user_meta_data ->> 'name'
+  );
+begin
+  if avatar_url !~ '^https://(cdn\.discordapp\.com|media\.discordapp\.net)/' then
+    avatar_url := null;
+  end if;
+
+  update public.profiles
+  set discord_username = left(discord_name, 80),
+      discord_avatar = avatar_url
+  where id = new.id
+    and (discord_username is distinct from left(discord_name, 80)
+      or discord_avatar is distinct from avatar_url);
+  return new;
+end;
+$$;
+
+drop trigger if exists sync_discord_profile on auth.users;
+create trigger sync_discord_profile
+  after update of raw_user_meta_data on auth.users
+  for each row execute function public.sync_discord_profile();
+
 -- Après la première inscription avec ton pseudo, remplace TON_PSEUDO ci-dessous
 -- par ton pseudo et exécute cette requête pour obtenir les droits administrateur.
 -- update public.profiles
@@ -112,26 +161,36 @@ create trigger create_infinity_profile
 -- where lower(pseudo) = lower('TON_PSEUDO');
 
 -- Le compte administrateur principal reçoit le rôle Neskoo.
-update public.profiles
-set role = 'Neskoo',
-    role_status = 'approved'
-where is_admin = true;
+-- Pour l’attribuer ici, indique ton pseudo et décommente la requête.
+-- update public.profiles
+-- set role = 'Neskoo', role_status = 'approved'
+-- where lower(pseudo) = lower('TON_PSEUDO') and is_admin = true;
 
 -- Donnees partagees du site : activites, annonces et messages.
 create table if not exists public.team_records (
   id uuid primary key,
-  kind text not null check (kind in ('activity', 'announcement', 'message')),
+  kind text not null check (kind in ('activity', 'announcement', 'message', 'contest', 'contest_entry')),
   owner_id uuid not null references auth.users (id) on delete cascade,
   data jsonb not null check (jsonb_typeof(data) = 'object'),
-  status text check (status in ('en cours', 'en attente', 'validé', 'refusé')),
+  status text check (status in ('en cours', 'en attente', 'validé', 'refusé', 'ouvert', 'terminé')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.team_records drop constraint if exists team_records_kind_check;
+alter table public.team_records add constraint team_records_kind_check
+  check (kind in ('activity', 'announcement', 'message', 'contest', 'contest_entry'));
+alter table public.team_records drop constraint if exists team_records_status_check;
+alter table public.team_records add constraint team_records_status_check
+  check (status is null or status in ('en cours', 'en attente', 'validé', 'refusé', 'ouvert', 'terminé'));
 
 create index if not exists team_records_kind_created_idx
   on public.team_records (kind, created_at desc);
 create index if not exists team_records_owner_idx
   on public.team_records (owner_id, kind);
+create unique index if not exists team_contest_entries_unique
+  on public.team_records ((data ->> 'contest_id'), owner_id)
+  where kind = 'contest_entry';
 
 alter table public.team_records enable row level security;
 revoke all on public.team_records from anon, authenticated;
@@ -218,6 +277,13 @@ as $$
               (p.role ilike '%streamer%' or p.role ilike '%cm%'))
           )
         )
+        or (
+          record_kind = 'contest'
+        )
+        or (
+          record_kind = 'contest_entry'
+          and (record_owner = p.id or p.is_admin = true)
+        )
       )
   );
 $$;
@@ -239,7 +305,9 @@ create policy "Members can create their own team records"
     owner_id = (select auth.uid())
     and (
       (kind in ('activity', 'message') and (select public.is_site_member()))
+      or kind = 'contest_entry'
       or (kind = 'announcement' and (select public.is_site_moderator()))
+      or (kind = 'contest' and (select public.is_site_admin()))
     )
   );
 
@@ -247,13 +315,14 @@ drop policy if exists "Members and moderators can update team records" on public
 create policy "Members and moderators can update team records"
   on public.team_records for update to authenticated
   using (
-    (select public.is_site_moderator())
+    ((select public.is_site_moderator()) and kind not in ('contest', 'contest_entry'))
     or (
       owner_id = (select auth.uid())
       and kind = 'activity'
       and status in ('en cours', 'en attente')
     )
     or (owner_id = (select auth.uid()) and kind = 'message')
+    or (kind = 'contest' and (select public.is_site_admin()))
   )
   with check (
     (select public.is_site_moderator())
@@ -263,12 +332,26 @@ create policy "Members and moderators can update team records"
       and status in ('en cours', 'en attente')
     )
     or (owner_id = (select auth.uid()) and kind = 'message')
+    or (kind = 'contest' and (select public.is_site_admin()))
   );
 
 drop policy if exists "Moderators can delete team records" on public.team_records;
 create policy "Moderators can delete team records"
   on public.team_records for delete to authenticated
-  using ((select public.is_site_moderator()));
+  using (
+    ((select public.is_site_moderator()) and kind not in ('contest', 'contest_entry'))
+    or (kind in ('contest', 'contest_entry') and (select public.is_site_admin()))
+    or (
+      kind = 'contest_entry'
+      and owner_id = (select auth.uid())
+      and exists (
+        select 1 from public.team_records contest
+        where contest.id = (data ->> 'contest_id')::uuid
+          and contest.kind = 'contest'
+          and contest.status = 'ouvert'
+      )
+    )
+  );
 
 create or replace function public.guard_team_record()
 returns trigger
@@ -281,6 +364,9 @@ declare
   moderator boolean := public.is_site_moderator();
   activity_type text;
   room_name text;
+  contest_id uuid;
+  winner_entry jsonb;
+  winner_entry_id uuid;
 begin
   if jsonb_typeof(new.data) <> 'object' then
     raise exception 'Record data must be a JSON object';
@@ -350,6 +436,7 @@ begin
       new.data := jsonb_set(new.data, '{pseudo}', to_jsonb(member_profile.pseudo), true);
       new.data := jsonb_set(new.data, '{role}', to_jsonb(member_profile.role), true);
     end if;
+    new.data := jsonb_set(new.data, '{discord_avatar}', coalesce(to_jsonb(member_profile.discord_avatar), 'null'::jsonb), true);
   elsif new.kind = 'announcement' then
     if not moderator then
       raise exception 'Only moderators can publish announcements';
@@ -362,6 +449,66 @@ begin
     new.data := jsonb_set(new.data, '{member}', to_jsonb(new.owner_id::text), true);
     new.data := jsonb_set(new.data, '{pseudo}', to_jsonb(member_profile.pseudo), true);
     new.data := jsonb_set(new.data, '{role}', to_jsonb(member_profile.role), true);
+    new.data := jsonb_set(new.data, '{discord_avatar}', coalesce(to_jsonb(member_profile.discord_avatar), 'null'::jsonb), true);
+  elsif new.kind = 'contest' then
+    if not public.is_site_admin() then
+      raise exception 'Only administrators can manage contests';
+    end if;
+    if length(trim(coalesce(new.data ->> 'title', ''))) not between 1 and 100
+      or length(trim(coalesce(new.data ->> 'description', ''))) > 1200
+      or coalesce(new.data ->> 'prize_image', '') !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'
+      or coalesce(new.data ->> 'winner_count', '') !~ '^[1-3]$'
+      or jsonb_typeof(coalesce(new.data -> 'winners', '[]'::jsonb)) <> 'array' then
+      raise exception 'Invalid contest details';
+    end if;
+    if jsonb_array_length(coalesce(new.data -> 'winners', '[]'::jsonb)) >
+      (new.data ->> 'winner_count')::integer then
+      raise exception 'Too many contest winners';
+    end if;
+    if new.status not in ('ouvert', 'terminé') then
+      raise exception 'Invalid contest status';
+    end if;
+    if new.status = 'ouvert' and jsonb_array_length(coalesce(new.data -> 'winners', '[]'::jsonb)) > 0 then
+      raise exception 'An open contest cannot have winners';
+    end if;
+    if new.status = 'terminé' then
+      for winner_entry in select value from jsonb_array_elements(new.data -> 'winners')
+      loop
+        winner_entry_id := (winner_entry ->> 'entry_id')::uuid;
+        if not exists (
+          select 1 from public.team_records entry
+          where entry.id = winner_entry_id
+            and entry.kind = 'contest_entry'
+            and entry.owner_id = (winner_entry ->> 'member_id')::uuid
+            and entry.data ->> 'contest_id' = new.id::text
+        ) then
+          raise exception 'Contest winner must be a participant';
+        end if;
+      end loop;
+    end if;
+  elsif new.kind = 'contest_entry' then
+    if public.is_site_admin() then
+      raise exception 'Administrators cannot enter contests';
+    end if;
+    if member_profile.role_status <> 'approved' then
+      raise exception 'An approved account is required to enter';
+    end if;
+    contest_id := (new.data ->> 'contest_id')::uuid;
+    if not exists (
+      select 1 from public.team_records contest
+      where contest.id = contest_id
+        and contest.kind = 'contest'
+        and contest.status = 'ouvert'
+    ) then
+      raise exception 'This contest is not open';
+    end if;
+    new.owner_id := member_profile.id;
+    new.status := null;
+    new.data := jsonb_build_object(
+      'contest_id', contest_id,
+      'pseudo', member_profile.pseudo,
+      'discord_avatar', member_profile.discord_avatar
+    );
   end if;
 
   new.updated_at := now();

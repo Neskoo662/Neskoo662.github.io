@@ -110,6 +110,10 @@ button:disabled {
     padding: 6px 8px;
     text-overflow: ellipsis;
   }
+
+  .contest-card {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -226,6 +230,92 @@ html[data-theme="light"] footer {
 
 .settings-toggle:last-child {
   border-bottom: 0;
+}
+
+.contest-card {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.contest-card:last-child {
+  border-bottom: 0;
+}
+
+.contest-prize-image {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--s2);
+}
+
+.contest-prize-preview:empty {
+  display: none;
+}
+
+.contest-prize-preview img {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 300px;
+  margin-top: 12px;
+  object-fit: contain;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+}
+
+.contest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.contest-participants {
+  margin-top: 12px;
+}
+
+.contest-avatar,
+.chat-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--s2);
+  vertical-align: middle;
+}
+
+.profile-avatar {
+  display: block;
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.contest-avatar-fallback {
+  display: inline-grid;
+  place-items: center;
+  color: var(--bh);
+  font-weight: 700;
+}
+
+.contest-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+}
+
+.contest-winner {
+  color: #eab308;
+  font-weight: 700;
 }
 
 .settings-toggle input {

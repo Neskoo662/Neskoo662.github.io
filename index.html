@@ -147,7 +147,15 @@ settingsTab.className='tab';
 settingsTab.dataset.tab='parametres';
 settingsTab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 0 0-1.9.3l-.1.1h-3.2l-.1-.2a1.7 1.7 0 0 0-1.4-1.1h-.2l-2.8-1.6.1-.2a1.7 1.7 0 0 0-.3-1.9l-.1-.1v-3.2l.2-.1a1.7 1.7 0 0 0 1.1-1.4v-.2l1.6-2.8.2.1a1.7 1.7 0 0 0 1.9-.3l.1-.1h3.2l.1.2a1.7 1.7 0 0 0 1.4 1.1h.2l2.8 1.6-.1.2a1.7 1.7 0 0 0 .3 1.9l.1.1v3.2z"/></svg><span>Paramètres</span>';
 document.querySelector('.side-nav').append(settingsTab);
+const contestTab=document.createElement('button');
+contestTab.type='button';
+contestTab.className='tab';
+contestTab.dataset.tab='concours';
+contestTab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v4a4 4 0 0 1-8 0V3z"/><path d="M8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4M12 11v6M8 21h8M10 17h4"/></svg><span>Concours</span>';
+document.querySelector('.side-nav').insertBefore(contestTab,settingsTab);
 document.querySelector('.content').insertAdjacentHTML('beforeend','<section id="parametres" class="view grid hidden"><div class="card span12"><h2>Apparence</h2><p class="muted">Choisis le thème qui te convient. Ton choix est gardé sur cet appareil.</p><div class="settings-choice-list" role="group" aria-label="Thème du site"><button type="button" class="settings-choice" data-theme-choice="dark" aria-pressed="false"><strong>Sombre</strong><span>Le thème actuel, confortable le soir.</span></button><button type="button" class="settings-choice" data-theme-choice="light" aria-pressed="false"><strong>Clair</strong><span>Un affichage lumineux, adapté au jour.</span></button></div></div><div class="card span12"><h2>Accessibilité</h2><p class="muted">Ajuste l’affichage pour rendre le site plus confortable à utiliser.</p><label class="settings-toggle"><input id="settingLargeText" type="checkbox"><span><strong>Texte plus grand</strong><span>Agrandit les textes et les commandes du site.</span></span></label><label class="settings-toggle"><input id="settingReduceMotion" type="checkbox"><span><strong>Réduire les animations</strong><span>Limite les transitions et les mouvements à l’écran.</span></span></label></div><div class="card span12"><h2>Réinitialiser l’affichage</h2><p class="muted">Remet le thème sombre et les options d’accessibilité par défaut.</p><button class="secondary" type="button" id="resetDisplaySettings">Réinitialiser mes paramètres</button></div></section>');
+document.querySelector('.content').insertAdjacentHTML('beforeend','<section id="concours" class="view grid hidden"><div class="card span12"><h2>Concours de l’équipe</h2><p class="muted">Découvre les lots et participe aux concours en cours.</p><div id="contestList"><div class="empty">Connecte-toi pour voir les concours.</div></div></div><div id="contestAdmin" class="card span12 hidden"><h2>Lancer un concours</h2><p class="muted">Réservé au compte administrateur. Les gagnants seront choisis parmi les participants.</p><label for="contestTitle">Titre du concours</label><input id="contestTitle" maxlength="100" placeholder="Ex. Concours de printemps"><label for="contestDescription">Détails et conditions</label><textarea id="contestDescription" maxlength="1200" placeholder="Explique ce qu’il faut faire pour participer…"></textarea><label for="contestPrizeImage">Photo du lot à gagner</label><input id="contestPrizeImage" type="file" accept="image/png,image/jpeg,image/webp"><div id="contestPrizePreview" class="contest-prize-preview"></div><label for="contestWinnerCount">Nombre de gagnants</label><select id="contestWinnerCount"><option value="1">1 gagnant</option><option value="2">2 gagnants</option><option value="3">3 gagnants</option></select><button class="primary" type="button" id="publishContest">Lancer le concours</button></div></section>');
+document.getElementById('parametres').insertAdjacentHTML('beforeend','<div class="card span12"><h2>Compte Discord</h2><p class="muted">Lie Discord pour afficher ta photo de profil dans les salons et les concours.</p><div id="discordLinkStatus" class="notice">Connecte-toi au site pour gérer ta liaison Discord.</div><button class="secondary" type="button" id="discordLinkBtn" disabled>Lier mon compte Discord</button></div>');
 function applySitePreferences(){
  const root=document.documentElement;
  root.dataset.theme=sitePreferences.theme==='light'?'light':'dark';
@@ -229,13 +237,17 @@ function rankingData(kind){
  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.views-a.views||b.minutes-a.minutes);
 }
 function renderRanking(kind){currentRank=kind;const names={streamer:['Classement Streamers','Lives : 1 minute = 1 point. Vues : 100 vues = 1 point. Points de vidéos attribués par l’administration.'],cm:['Classement CM','Missions : points attribués par l’administration. Vidéos : 100 vues = 1 point.']};rankHeading.innerHTML='<h3>'+names[kind][0]+'</h3><p class="muted">'+names[kind][1]+'</p>';
- const data=rankingData(kind),medal=['🥇 1er','🥈 2e','🥉 3e'];rankPodium.innerHTML=data.slice(0,3).map((x,i)=>`<div class="podium-item"><small>${medal[i]}</small><strong>${esc(x.m.pseudo)}</strong><small>${esc(x.m.dept)}</small><small>${Math.round(x.score).toLocaleString('fr-FR')} pts</small></div>`).join('');
+ const data=rankingData(kind),medal=['🥇 1er','🥈 2e','🥉 3e'];rankPodium.innerHTML=data.slice(0,3).map((x,i)=>`<div class="podium-item"><small>${medal[i]}</small>${discordAvatarMarkup(x.m.discordAvatar,x.m.pseudo,'contest-avatar')}<strong>${esc(x.m.pseudo)}</strong><small>${esc(x.m.dept)}</small><small>${Math.round(x.score).toLocaleString('fr-FR')} pts</small></div>`).join('');
  const detail=x=>kind==='streamer'?`${(x.minutes/60).toFixed(1)} h de live • ${x.lives} lives • ${x.videos} vidéos • ${x.views.toLocaleString('fr-FR')} vues`:`${x.missions} missions • ${x.videos} vidéos • ${x.views.toLocaleString('fr-FR')} vues`;
- rankList.innerHTML=data.length?data.map((x,i)=>`<div class="rank"><span><span class="rank-no">${i+1}</span><b>${esc(x.m.pseudo)}</b> <small class="muted">${esc(x.m.dept)}</small><br><small class="muted">${detail(x)}</small></span><b>${Math.round(x.score).toLocaleString('fr-FR')} pts</b></div>`).join(''):'<div class="empty">Pas encore de résultat validé cette semaine. Le classement apparaîtra dès les premières validations.</div>';
+ rankList.innerHTML=data.length?data.map((x,i)=>`<div class="rank"><span>${discordAvatarMarkup(x.m.discordAvatar,x.m.pseudo,'contest-avatar')} <span class="rank-no">${i+1}</span><b>${esc(x.m.pseudo)}</b> <small class="muted">${esc(x.m.dept)}</small><br><small class="muted">${detail(x)}</small></span><b>${Math.round(x.score).toLocaleString('fr-FR')} pts</b></div>`).join(''):'<div class="empty">Pas encore de résultat validé cette semaine. Le classement apparaîtra dès les premières validations.</div>';
  document.querySelectorAll('[data-rank]').forEach(b=>b.classList.toggle('active',b.dataset.rank===kind));
 }
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function discordAvatarMarkup(url,label,className='chat-avatar'){
+ const safeUrl=typeof url==='string'&&/^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//.test(url)?url:'';
+ return safeUrl?`<img class="${className}" src="${esc(safeUrl)}" alt="" referrerpolicy="no-referrer">`:`<span class="${className} contest-avatar-fallback" aria-hidden="true">${esc((label||'?').slice(0,1).toUpperCase())}</span>`;
+}
 function render(){let m=me();myprofile.innerHTML=m?`<strong>${esc(m.pseudo)}</strong><div class="muted">${esc(m.tiktok)} • ${esc(m.dept)}</div><span class="pill">${esc(m.role)}</span>`:'Aucun profil connecté.';members.textContent=db.members.filter(x=>x.roleStatus==='approved').length;lives.textContent=db.activities.filter(a=>a.type==='live').length;missions.textContent=db.activities.filter(a=>a.type==='cm').length;
 let live=m&&db.activities.find(a=>a.member===m.id&&a.type==='live'&&a.status==='en cours');liveState.textContent=live?'Live en cours depuis '+new Date(live.start).toLocaleString('fr-FR'):'Aucun live en cours pour ce profil.';startLive.disabled=!!live;endFields.classList.toggle('hidden',!live);
 streamStats.innerHTML=m?`Lives validés : ${db.activities.filter(a=>a.member===m.id&&a.type==='live'&&a.status==='validé').length}<br>Minutes validées : ${db.activities.filter(a=>a.member===m.id&&a.type==='live'&&a.status==='validé').reduce((s,a)=>s+a.duration,0)}`:'Sélectionne un profil streamer.';
@@ -273,7 +285,7 @@ document.getElementById('authAdminLogin').onclick=()=>{document.getElementById('
 let activeRoom='streamer';
 function isStreamer(m){return !!m&&/streamer|gérant|Fondateur|Neskoo/i.test(m.role)}
 function isCm(m){return !!m&&/cm|gérant|Fondateur|Neskoo/i.test(m.role)}
-function renderChat(){syncRooms();const m=me(),feed=document.getElementById('chatFeed'),form=document.getElementById('chatForm'),info=document.getElementById('chatInfo'),allowed=roomOk(m,activeRoom);document.querySelectorAll('[data-room]').forEach(b=>b.classList.toggle('active',b.dataset.room===activeRoom));info.textContent=ROOM_INFO[activeRoom];if(!allowed){feed.innerHTML='<div class="empty">'+ROOM_DENY[activeRoom]+'. Ton rôle actuel ne permet pas d’y accéder.</div>';form.classList.add('hidden');return}form.classList.remove('hidden');const msgs=Array.isArray(db.messages)?db.messages.filter(x=>x.room===activeRoom):[];feed.innerHTML=msgs.length?msgs.slice(-100).map(x=>`<div class="chat-bubble ${x.member===m.id?'mine':''}"><div class="chat-meta"><strong>${esc(x.pseudo)}</strong><span>${esc(x.role)}</span><span>· ${new Date(x.time).toLocaleString('fr-FR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})}</span></div><div class="chat-text">${esc(x.text)}</div></div>`).join(''):'<div class="empty">Aucun message pour le moment. Lance la discussion !</div>';feed.scrollTop=feed.scrollHeight}
+function renderChat(){syncRooms();const m=me(),feed=document.getElementById('chatFeed'),form=document.getElementById('chatForm'),info=document.getElementById('chatInfo'),allowed=roomOk(m,activeRoom);document.querySelectorAll('[data-room]').forEach(b=>b.classList.toggle('active',b.dataset.room===activeRoom));info.textContent=ROOM_INFO[activeRoom];if(!allowed){feed.innerHTML='<div class="empty">'+ROOM_DENY[activeRoom]+'. Ton rôle actuel ne permet pas d’y accéder.</div>';form.classList.add('hidden');return}form.classList.remove('hidden');const msgs=Array.isArray(db.messages)?db.messages.filter(x=>x.room===activeRoom):[];feed.innerHTML=msgs.length?msgs.slice(-100).map(x=>`<div class="chat-bubble ${x.member===m.id?'mine':''}"><div class="chat-meta">${discordAvatarMarkup(x.discord_avatar||x.discordAvatar,x.pseudo)}<strong>${esc(x.pseudo)}</strong><span>${esc(x.role)}</span><span>· ${new Date(x.time).toLocaleString('fr-FR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})}</span></div><div class="chat-text">${esc(x.text)}</div></div>`).join(''):'<div class="empty">Aucun message pour le moment. Lance la discussion !</div>';feed.scrollTop=feed.scrollHeight}
 document.querySelectorAll('[data-room]').forEach(b=>b.addEventListener('click',()=>{activeRoom=b.dataset.room;renderChat()}));
 document.getElementById('chatForm').addEventListener('submit',e=>{e.preventDefault();const m=me(),field=document.getElementById('chatMessage'),text=field.value.trim();if(!text)return;if(!roomOk(m,activeRoom)){alert('Ce salon ne correspond pas à ton rôle.');return}if(!Array.isArray(db.messages))db.messages=[];db.messages.push({id:crypto.randomUUID?uid():String(Date.now()),room:activeRoom,member:m.id,pseudo:m.pseudo,role:m.role,text:text.slice(0,500),time:Date.now()});save();field.value='';renderChat()});
 // L’administration est accessible uniquement via la petite icône discrète dans l’en-tête.
@@ -282,7 +294,7 @@ document.getElementById('closeAdminGate').onclick=()=>document.getElementById('a
 
 if(db.admin||(db.current && me() && me().roleStatus==='approved')){document.getElementById('authScreen').classList.add('hidden');document.getElementById('appShell').classList.remove('hidden');}
 
-const SECTIONS={accueil:['Accueil','Vue d’ensemble de ta semaine'],annonces:['Annonces','Informations de l’équipe'],streamer:['Espace streamer','Lives et vidéos'],cm:['Espace CM','Missions et vidéos'],classements:['Classements','Résultats de la semaine'],communaute:['Communauté','Salons de discussion'],admin:['Administration','Demandes et profils'],parametres:['Paramètres','Apparence et accessibilité']};
+const SECTIONS={accueil:['Accueil','Vue d’ensemble de ta semaine'],annonces:['Annonces','Informations de l’équipe'],streamer:['Espace streamer','Lives et vidéos'],cm:['Espace CM','Missions et vidéos'],classements:['Classements','Résultats de la semaine'],communaute:['Communauté','Salons de discussion'],admin:['Administration','Demandes et profils'],concours:['Concours','Lots et participants'],parametres:['Paramètres','Apparence et accessibilité']};
 function closeNav(){document.body.classList.remove('nav-open')}
 openNav.onclick=()=>document.body.classList.add('nav-open');navScrim.onclick=closeNav;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeNav();document.getElementById('adminGate').classList.add('hidden');document.getElementById('lightbox').classList.add('hidden')}});
@@ -293,15 +305,15 @@ function renderHome(){const m=me(),v=[...document.querySelectorAll('.view')].fin
 document.body.classList.toggle('is-admin',isMod());backupCard.classList.toggle('hidden',!isMod());importBtn.disabled=!db.admin;importBtn.title=db.admin?'':'Réservé à l’administrateur';pageTitle.textContent=t[0];pageSub.textContent=t[1];
 document.querySelector('.tab[data-tab="admin"]').classList.toggle('active',id==='admin');
 homeGreeting.textContent=m?'Bonjour '+m.pseudo:db.admin?'Espace administration':'Bonjour';homeSub.textContent=m?'Voici où en est ton équipe cette semaine.':'Aucun profil connecté.';
-avatar.textContent=m?m.pseudo.trim().charAt(0).toUpperCase():db.admin?'A':'?';
+avatar.innerHTML=discordAvatarMarkup(m?.discordAvatar,m?.pseudo||'A','profile-avatar');
 if(!m&&db.admin)myprofile.innerHTML='<strong>Administrateur</strong><div class="muted">Session de démonstration</div>';
-const top=rankingData('streamer').slice(0,5);homeTop.innerHTML=top.length?top.map((x,i)=>`<div class="rank"><span><span class="rank-no">${i+1}</span><b>${esc(x.m.pseudo)}</b> <small class="muted">${esc(x.m.dept)}</small></span><b>${Math.round(x.score).toLocaleString('fr-FR')} pts</b></div>`).join(''):'<div class="empty">Aucun résultat validé cette semaine pour le moment.</div>'}
+const top=rankingData('streamer').slice(0,5);homeTop.innerHTML=top.length?top.map((x,i)=>`<div class="rank"><span>${discordAvatarMarkup(x.m.discordAvatar,x.m.pseudo,'contest-avatar')} <span class="rank-no">${i+1}</span><b>${esc(x.m.pseudo)}</b> <small class="muted">${esc(x.m.dept)}</small></span><b>${Math.round(x.score).toLocaleString('fr-FR')} pts</b></div>`).join(''):'<div class="empty">Aucun résultat validé cette semaine pour le moment.</div>'}
 const _render=render;
 function renderCm(){const m=me(),ok=!!m&&/cm|gérant|Fondateur|Neskoo/i.test(m.role),A=ok?db.activities.filter(a=>a.member===m.id&&(a.type==='cm'||a.type==='video_cm')):[],D=A.filter(a=>a.status==='validé');
 cmDone.textContent=D.filter(a=>a.type==='cm').length;cmPts.textContent=Math.round(D.reduce((n,a)=>n+(a.points||0)+(a.type==='video_cm'?(Number(a.views)||0)/100:0),0)).toLocaleString('fr-FR');cmPend.textContent=A.filter(a=>a.status==='en attente').length;cmVid.textContent=A.filter(a=>a.type==='video_cm').length;
 const cl={'validé':'st-ok','en attente':'st-wait','refusé':'st-no'};
 cmHist.innerHTML=!ok?'<div class="empty">Connecte-toi avec un profil CM pour voir ton historique.</div>':A.length?A.slice().reverse().slice(0,8).map(a=>`<div class="entry hist"><span><strong>${a.type==='cm'?esc(a.mission):'Vidéo CM · '+(Number(a.views)||0).toLocaleString('fr-FR')+' vues'}</strong><span class="muted">${esc(a.desc||a.url||'')}${a.photos&&a.photos.length?' · 📷 '+a.photos.length+' photo'+(a.photos.length>1?'s':''):''}</span></span><span class="st ${cl[a.status]||'st-wait'}">${esc(a.status)}</span></div>`).join(''):'<div class="empty">Aucune mission pour le moment. Déclare ta première mission ci-dessus.</div>'}
-render=function(){_render();renderHome();renderCm();renderAnn();syncElevatedRoleOptions()};
+render=function(){_render();renderHome();renderCm();renderAnn();syncElevatedRoleOptions();renderContests()};
 function annTargets(m){if(!m)return[];if(m.id==='admin'||isElevatedRole(m))return['tous','streamer','cm'];if(/référent streamer/i.test(m.role))return['streamer'];if(/référent cm/i.test(m.role))return['cm'];return[]}
 function annSees(m,t){return !!m&&(t==='tous'||(t==='streamer'&&/streamer|gérant|Fondateur|Neskoo/i.test(m.role))||(t==='cm'&&/cm|gérant|Fondateur|Neskoo/i.test(m.role)))}
 const ANN_LABEL={tous:'Tout le monde',streamer:'Streamers',cm:'CM'};
@@ -311,6 +323,85 @@ annPublish.onclick=()=>{const m=me(),t=annTarget.value,title=annTitle.value.trim
 function renderAnn(){const m=me(),ok=annTargets(m),keep=annTarget.value;annCompose.classList.toggle('hidden',!ok.length);annTarget.innerHTML=ok.map(t=>`<option value="${t}">${ANN_LABEL[t]}</option>`).join('');if(ok.includes(keep))annTarget.value=keep;
 const list=(Array.isArray(db.announcements)?db.announcements:[]).filter(a=>annSees(m,a.target)).slice().reverse();
 annFeed.innerHTML=list.length?list.map(a=>`<article class="card ann"><div class="ann-top"><span class="pill">${ANN_LABEL[a.target]}</span>${annCanDel(m)?`<button class="ann-del" onclick="delAnn('${a.id}')">Supprimer</button>`:''}</div><h3>${esc(a.title)}</h3><p>${esc(a.text)}</p><small class="muted">${esc(a.pseudo)} · ${esc(a.role)} · ${new Date(a.time).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></article>`).join(''):'<div class="card empty">Aucune annonce pour le moment.</div>'}
+db.contests=Array.isArray(db.contests)?db.contests:[];
+db.contestEntries=Array.isArray(db.contestEntries)?db.contestEntries:[];
+const contestImageInput=document.getElementById('contestPrizeImage');
+let contestPrizeImage='';
+contestImageInput.addEventListener('change',async()=>{
+ const file=contestImageInput.files?.[0];
+ contestImageInput.value='';
+ if(!file)return;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){alert('Choisis une image JPG, PNG ou WebP.');return}
+ try{
+  const image=await compressImage(file);
+  if(image.length>550000){alert('Cette image est trop lourde après compression. Choisis une image plus petite.');return}
+  contestPrizeImage=image;
+  document.getElementById('contestPrizePreview').innerHTML=`<img src="${image}" alt="Aperçu du lot du concours">`;
+ }catch(error){alert('Impossible de lire cette image.');console.error('Lecture de la photo du concours :',error)}
+});
+document.getElementById('publishContest').addEventListener('click',()=>{
+ if(!db.admin)return alert('Seul le compte administrateur peut lancer un concours.');
+ const title=document.getElementById('contestTitle').value.trim();
+ if(!title||!contestPrizeImage)return alert('Ajoute un titre et une photo du lot.');
+ const contest={id:uid(),member:cloudProfileId(),title,description:document.getElementById('contestDescription').value.trim(),prize_image:contestPrizeImage,winner_count:Number(document.getElementById('contestWinnerCount').value),winners:[],created_at:Date.now()};
+ db.contests.push({...contest,status:'ouvert'});
+ document.getElementById('contestTitle').value='';
+ document.getElementById('contestDescription').value='';
+ document.getElementById('contestWinnerCount').value='1';
+ contestPrizeImage='';
+ document.getElementById('contestPrizePreview').replaceChildren();
+ save();
+ alert('Concours lancé !');
+});
+function cloudProfileId(){return db.members.find(member=>member.id===db.current)?.id||db.members.find(member=>member.isAdmin)?.id||null}
+function contestEntriesFor(id){return db.contestEntries.filter(entry=>entry.contest_id===id)}
+function contestAvatar(url,label){
+ const safeUrl=typeof url==='string'&&/^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//.test(url)?url:'';
+ return safeUrl?`<img class="contest-avatar" src="${esc(safeUrl)}" alt="" referrerpolicy="no-referrer">`:`<span class="avatar contest-avatar" aria-hidden="true">${esc((label||'?').slice(0,1).toUpperCase())}</span>`;
+}
+function joinContest(id){
+ const contest=db.contests.find(item=>item.id===id);
+ if(!contest||contest.status!=='ouvert'||!cloudProfileId())return alert('Connecte-toi avec un compte approuvé pour participer.');
+ if(contestEntriesFor(id).some(entry=>entry.member===cloudProfileId()))return alert('Tu participes déjà à ce concours.');
+ db.contestEntries.push({id:uid(),member:cloudProfileId(),contest_id:id,time:Date.now()});
+ save();
+}
+function finishContest(id){
+ if(!db.admin)return alert('Seul le compte administrateur peut choisir les gagnants.');
+ const contest=db.contests.find(item=>item.id===id);
+ if(!contest||contest.status!=='ouvert')return;
+ const selections=[...document.querySelectorAll(`[data-contest-winner="${id}"]`)].map(select=>select.value);
+ if(selections.some(value=>!value)||new Set(selections).size!==selections.length)return alert('Choisis un participant différent pour chaque place.');
+ const entries=contestEntriesFor(id);
+ contest.winners=selections.map((entryId,index)=>{
+  const entry=entries.find(item=>item.id===entryId);
+  const member=db.members.find(item=>item.id===entry?.member);
+  return {entry_id:entry.id,member_id:entry.member,pseudo:member?.pseudo||entry.pseudo||'Participant',discord_avatar:member?.discordAvatar||entry.discord_avatar||null,rank:index+1};
+ });
+ contest.status='terminé';
+ save();
+}
+function renderContests(){
+ const list=document.getElementById('contestList');
+ const adminPanel=document.getElementById('contestAdmin');
+ if(!list||!adminPanel)return;
+ adminPanel.classList.toggle('hidden',!db.admin);
+ const memberId=cloudProfileId();
+ const contests=db.contests.slice().sort((a,b)=>(b.created_at||0)-(a.created_at||0));
+ list.innerHTML=contests.length?contests.map(contest=>{
+  const entries=contestEntriesFor(contest.id);
+  const ownEntry=entries.some(entry=>entry.member===memberId);
+  const winners=(contest.winners||[]).slice().sort((a,b)=>a.rank-b.rank);
+  const participants=db.admin
+   ?`<div class="contest-participants"><strong>Participants (${entries.length})</strong>${entries.length?entries.map(entry=>{const member=db.members.find(item=>item.id===entry.member);const pseudo=member?.pseudo||entry.pseudo||'Participant';return `<div class="contest-entry">${contestAvatar(member?.discordAvatar||entry.discord_avatar,pseudo)}<span>${esc(pseudo)}</span></div>`}).join(''):'<p class="muted">Personne n’a participé pour l’instant.</p>'}</div>`
+   :'';
+  const winnerPicker=db.admin&&contest.status==='ouvert'&&entries.length
+   ?`<div class="contest-participants"><strong>Choisir les ${contest.winner_count} gagnant${contest.winner_count>1?'s':''}</strong>${Array.from({length:contest.winner_count},(_,index)=>`<label for="contest-${contest.id}-winner-${index}">${index+1}${index===0?'er':'e'} place</label><select data-contest-winner="${contest.id}" id="contest-${contest.id}-winner-${index}"><option value="">Choisir un participant</option>${entries.map(entry=>{const member=db.members.find(item=>item.id===entry.member);const pseudo=member?.pseudo||entry.pseudo||'Participant';return `<option value="${entry.id}">${esc(pseudo)}</option>`}).join('')}</select>`).join('')}<button class="primary" type="button" onclick="finishContest('${contest.id}')">Terminer et annoncer les gagnants</button></div>`
+   :'';
+  const winnerList=winners.length?`<div class="contest-participants"><strong>Gagnant${winners.length>1?'s':''}</strong>${winners.map(winner=>`<div class="contest-entry contest-winner">${discordAvatarMarkup(winner.discord_avatar,winner.pseudo,'contest-avatar')}${winner.rank}. ${esc(winner.pseudo)}</div>`).join('')}</div>`:'';
+  return `<article class="contest-card"><img class="contest-prize-image" src="${contest.prize_image}" alt="Lot à gagner : ${esc(contest.title)}"><div><div class="ann-top"><h3>${esc(contest.title)}</h3><span class="pill">${contest.status==='ouvert'?'En cours':'Terminé'}</span></div><p>${esc(contest.description||'')}</p><p class="muted">${contest.winner_count} gagnant${contest.winner_count>1?'s':''} prévu${contest.winner_count>1?'s':''}</p>${contest.status==='ouvert'&&!db.admin?`<div class="contest-actions"><button class="primary" type="button" onclick="joinContest('${contest.id}')" ${ownEntry?'disabled':''}>${ownEntry?'Tu participes':'Participer'}</button></div>`:''}${winnerList}${participants}${winnerPicker}</div></article>`;
+ }).join(''):'<div class="empty">Aucun concours pour le moment.</div>';
+}
 const PH={};
 function compressImage(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=()=>rej(new Error('lecture'));fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error('image'));img.onload=()=>{const r=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r));c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.65))};img.src=fr.result};fr.readAsDataURL(file)})}
 const okSrc=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(s);

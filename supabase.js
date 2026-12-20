@@ -81,12 +81,16 @@
     const data = { ...item };
     delete data.id;
     delete data.status;
+    if (kind === 'contest_entry') {
+      delete data.member;
+      delete data.time;
+    }
     return {
       id: item.id,
       kind,
       owner_id: ownerId,
       data,
-      status: kind === 'activity' ? item.status : null
+      status: kind === 'activity' || kind === 'contest' ? item.status : null
     };
   }
 
@@ -94,7 +98,9 @@
     return [
       ...(db.activities || []).map((item) => toRecordRow('activity', item)),
       ...(db.announcements || []).map((item) => toRecordRow('announcement', item)),
-      ...(db.messages || []).map((item) => toRecordRow('message', item))
+      ...(db.messages || []).map((item) => toRecordRow('message', item)),
+      ...(db.contests || []).map((item) => toRecordRow('contest', item)),
+      ...(db.contestEntries || []).map((item) => toRecordRow('contest_entry', item))
     ];
   }
 
@@ -129,11 +135,17 @@
       teamBaseline.set(key, data);
       const items = row.kind === 'activity' ? db.activities
         : row.kind === 'announcement' ? db.announcements
-          : db.messages;
+          : row.kind === 'message' ? db.messages
+            : row.kind === 'contest' ? db.contests
+              : db.contestEntries;
       const item = items.find((entry) => entry.id === row.id);
       if (item) {
+        for (const field of Object.keys(item)) {
+          if (field !== 'status' && field !== 'id' && !(field in data.data)) delete item[field];
+        }
         Object.assign(item, data.data, { id: data.id });
-        if (row.kind === 'activity') item.status = data.status;
+        if (row.kind === 'contest_entry') item.member = data.owner_id;
+        if (row.kind === 'activity' || row.kind === 'contest') item.status = data.status;
       }
     }
   }
@@ -190,7 +202,7 @@
         item.member === cloudProfile.id || (db.admin && item.member === 'admin'));
       const [profilesResult, recordsResult] = await Promise.all([
         client.from('profiles')
-          .select('id,pseudo,tiktok,dept,role,role_status,is_admin,created_at')
+          .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,created_at')
           .order('created_at', { ascending: false }),
         client.from('team_records')
           .select('id,kind,owner_id,data,status')
@@ -201,6 +213,8 @@
       if (sessionVersion !== teamSessionVersion || cloudProfile?.id !== profileId) return;
 
       const profiles = profilesResult.data.map(toMember);
+      cloudProfile = profilesResult.data.find((profile) => profile.id === profileId) || cloudProfile;
+      updateDiscordSettings(toMember(cloudProfile));
       if (!profiles.some((profile) => profile.id === cloudProfile.id)) {
         profiles.unshift(toMember(cloudProfile));
       }
@@ -208,8 +222,13 @@
       db.activities = [];
       db.announcements = [];
       db.messages = [];
+      db.contests = [];
+      db.contestEntries = [];
       teamBaseline.clear();
-      const loadedIds = { activity: new Set(), announcement: new Set(), message: new Set() };
+      const loadedIds = {
+        activity: new Set(), announcement: new Set(), message: new Set(),
+        contest: new Set(), contest_entry: new Set()
+      };
 
       for (const row of recordsResult.data) {
         const item = { ...row.data, id: row.id };
@@ -224,6 +243,14 @@
         } else if (row.kind === 'message') {
           db.messages.push(item);
           loadedIds.message.add(row.id);
+        } else if (row.kind === 'contest') {
+          item.status = row.status;
+          db.contests.push(item);
+          loadedIds.contest.add(row.id);
+        } else if (row.kind === 'contest_entry') {
+          item.member = row.owner_id;
+          db.contestEntries.push(item);
+          loadedIds.contest_entry.add(row.id);
         }
         teamBaseline.set(recordKey(row.kind, row.id), row);
       }
@@ -310,8 +337,28 @@
       role: profile.role,
       roleStatus: profile.role_status,
       isAdmin: profile.is_admin,
+      discordUsername: profile.discord_username,
+      discordAvatar: profile.discord_avatar,
       created: Date.parse(profile.created_at) || Date.now()
     };
+  }
+
+  function updateDiscordSettings(profile) {
+    const status = $('discordLinkStatus');
+    const button = $('discordLinkBtn');
+    if (!status || !button) return;
+    button.disabled = !cloudProfile;
+    if (!cloudProfile) {
+      status.textContent = 'Connecte-toi au site pour gérer ta liaison Discord.';
+      return;
+    }
+    if (profile.discord_avatar) {
+      status.textContent = `Compte Discord lié${profile.discord_username ? ` : ${profile.discord_username}` : ''}. Ta photo s’affiche dans les concours.`;
+      button.textContent = 'Reconnecter Discord';
+    } else {
+      status.textContent = 'Aucun compte Discord lié. Autorise Discord pour afficher ta photo de profil.';
+      button.textContent = 'Lier mon compte Discord';
+    }
   }
 
   function showAuth(message, color) {
@@ -329,13 +376,14 @@
     db.members = [toMember(profile)];
     $('authScreen').classList.add('hidden');
     $('appShell').classList.remove('hidden');
+    updateDiscordSettings(toMember(profile));
     save();
   }
 
   async function getProfile(userId) {
     const { data, error } = await client
       .from('profiles')
-      .select('id,pseudo,tiktok,dept,role,role_status,is_admin,created_at')
+      .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,created_at')
       .eq('id', userId)
       .maybeSingle();
     if (error) throw error;
@@ -352,6 +400,27 @@
     if (/email.*confirm|confirm.*email/i.test(text)) return 'Désactive la confirmation par e-mail dans Supabase : les comptes utilisent un pseudo sans adresse e-mail.';
     return text;
   }
+
+  $('discordLinkBtn').addEventListener('click', async () => {
+    if (!cloudProfile) {
+      $('discordLinkStatus').textContent = 'Connecte-toi au site avant de lier Discord.';
+      return;
+    }
+    const button = $('discordLinkBtn');
+    button.disabled = true;
+    $('discordLinkStatus').textContent = 'Ouverture sécurisée de Discord...';
+    try {
+      const { error } = await client.auth.linkIdentity({
+        provider: 'discord',
+        options: { redirectTo: window.location.href, scopes: 'identify' }
+      });
+      if (error) throw error;
+    } catch (error) {
+      $('discordLinkStatus').textContent = 'Impossible de lier Discord : ' + profileError(error);
+      button.disabled = false;
+      console.error('Échec de la liaison Discord :', error);
+    }
+  });
 
   async function activateUser(userId, adminOnly = false) {
     let profile;
@@ -523,7 +592,7 @@
     cloudLoad = (async () => {
       const { data, error } = await client
         .from('profiles')
-        .select('id,pseudo,tiktok,dept,role,role_status,is_admin,created_at')
+        .select('id,pseudo,tiktok,dept,role,role_status,is_admin,discord_username,discord_avatar,created_at')
         .order('created_at', { ascending: false });
       if (error) {
         pending.innerHTML = '<div class="empty">Impossible de charger les profils Supabase : ' + esc(profileError(error)) + '</div>';
