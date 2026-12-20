@@ -114,10 +114,10 @@ button.plus svg,.pl svg{width:22px;height:22px;fill:none;stroke:currentColor;str
 <div class="card span5"><h2>Envoyer une vidéo</h2><p class="muted">Une vidéo publiée compte pour le classement vidéo CM.</p><label for="cmVideoUrl">Lien de la vidéo</label><input id="cmVideoUrl" placeholder="https://www.tiktok.com/..." type="url"><label for="cmVideoViews">Nombre de vues</label><input id="cmVideoViews" type="number" min="0" step="1" placeholder="Ex. 2500"><label for="cmVideoNote">Informations complémentaires</label><textarea id="cmVideoNote" placeholder="Contexte ou statistiques utiles…"></textarea><label>Photos de preuve (captures de statistiques)</label><div class="attach"><button type="button" class="plus" data-plus="cvPhotos" aria-label="Ajouter des photos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="muted">Ajouter des photos (3 maximum)</span></div><input id="cvPhotos" type="file" accept="image/*" multiple hidden><div id="cvPhotosPrev" class="files"></div><button class="primary" id="sendCmVideo">Envoyer la vidéo</button></div>
 <div class="card span12"><h2>Mon historique</h2><p class="muted">Tes 8 dernières missions et vidéos.</p><div id="cmHist"></div></div><div id="cmStats" class="hidden"></div></section>
 
-<section id="classements" class="view grid hidden"><div class="card span12"><h2>Les classements de la semaine</h2><p class="muted">Un classement Streamers et un classement CM. Seules les activités validées par l’administration comptent.</p><div class="rank-tabs"><button class="rank-tab active" data-rank="streamer">🎥 Classement Streamers</button><button class="rank-tab" data-rank="cm">🧩 Classement CM</button></div><div id="rankHeading"><h3>Classement des lives streamers</h3><p class="muted">Temps de live et vues cumulées.</p></div><div id="rankPodium" class="podium"></div><div id="rankList"></div></div><div class="card span12 muted">Les classements sont hebdomadaires dans cette démo locale. Pour partager les résultats entre tous les membres et conserver des archives officielles, il faudra une base de données en ligne.</div></section>
+<section id="classements" class="view grid hidden"><div class="card span12"><h2>Les classements de la semaine</h2><p class="muted">Un classement Streamers et un classement CM. Seules les activités validées par l’administration comptent.</p><div class="rank-tabs"><button class="rank-tab active" data-rank="streamer">🎥 Classement Streamers</button><button class="rank-tab" data-rank="cm">🧩 Classement CM</button></div><div id="rankHeading"><h3>Classement des lives streamers</h3><p class="muted">Temps de live et vues cumulées.</p></div><div id="rankPodium" class="podium"></div><div id="rankList"></div></div><div class="card span12 muted">Les classements se réinitialisent chaque semaine et prennent en compte uniquement les activités validées par l’administration.</div></section>
 <section id="communaute" class="view grid hidden"><div class="card span12"><div class="community-head"><div><h2>Le salon de la communauté</h2><p class="muted">Échange avec les autres membres, partage tes conseils et suis l’actualité de l’équipe.</p></div><span class="online-pill"><i></i> Espace membres</span></div><div class="chat-switch"><button class="chat-room active" data-room="streamer">🎥 Salon Streamers</button><button class="chat-room" data-room="cm">🧩 Salon CM</button><button class="chat-room" data-room="haut">⭐ Salon haut gradés</button><button class="chat-room" data-room="mix">🤝 Salon Mix Streamers et CM</button></div><div class="chat-info" id="chatInfo">Salon réservé aux membres de l’équipe Streamer.</div><div class="chat-feed" id="chatFeed" aria-live="polite"><div class="empty">Aucun message pour le moment. Lance la discussion !</div></div><form id="chatForm" class="chat-compose"><textarea id="chatMessage" maxlength="500" rows="2" placeholder="Écris un message…" required></textarea><button class="primary" type="submit">Envoyer ↗</button></form><p class="chat-footnote">Reste respectueux : les messages sont visibles par les membres de ce salon sur cet appareil.</p></div></section>
 <section id="admin" class="view grid hidden"><div class="card span12"><h2>Demandes à examiner</h2><div id="pending" class="empty">Connecte-toi pour voir les demandes.</div></div><div class="card span12"><h2>Gestion des profils</h2><div id="adminMembers" class="empty">Accès administrateur requis.</div></div><div class="card span12 hidden" id="backupCard"><h2>Sauvegarde des données</h2><p class="muted">Exporte les profils, activités, annonces et messages de ce navigateur dans un fichier. Le fichier contient les empreintes de mots de passe : garde-le privé.</p><div class="btn-line"><button class="secondary" type="button" onclick="exportData()">Exporter les données</button><button class="secondary" type="button" id="importBtn" onclick="importFile.click()"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Importer une sauvegarde</button><input id="importFile" type="file" accept="application/json,.json" hidden onchange="importData(this.files[0]);this.value=''"></div></div></section>
-</div><footer><span id="brandSecret">Infinity Stream Manager</span> · Prototype de démonstration</footer></div></div>
+</div><footer><span id="brandSecret">Infinity Stream Manager</span></footer></div></div>
 <div id="adminGate" class="admin-gate hidden" role="dialog" aria-modal="true" aria-labelledby="adminGateTitle"><div class="admin-gate-card"><button class="gate-close" id="closeAdminGate" aria-label="Fermer">×</button><h2 id="adminGateTitle">Accès administration</h2><p class="muted">Cette zone est réservée à l’équipe de gestion.</p><label for="authAdminPass">Code administrateur</label><input id="authAdminPass" type="password" placeholder="Code administrateur"><button class="primary" id="authAdminLogin">Se connecter</button><div id="authMessage" class="auth-status" aria-live="polite"></div></div></div><div id="lightbox" class="admin-gate hidden" onclick="this.classList.add('hidden')"><img id="lightImg" alt="Photo de preuve"></div><div id="toast" role="status" aria-live="polite"></div>
 <script>
 function uid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10)} //def_uid
@@ -326,6 +326,13 @@ annFeed.innerHTML=list.length?list.map(a=>`<article class="card ann"><div class=
 db.contests=Array.isArray(db.contests)?db.contests:[];
 db.contestEntries=Array.isArray(db.contestEntries)?db.contestEntries:[];
 const contestImageInput=document.getElementById('contestPrizeImage');
+const addContestImageButton=document.createElement('button');
+addContestImageButton.type='button';
+addContestImageButton.className='secondary contest-image-add';
+addContestImageButton.textContent='+ Ajouter une photo du lot';
+contestImageInput.hidden=true;
+contestImageInput.insertAdjacentElement('beforebegin',addContestImageButton);
+addContestImageButton.addEventListener('click',()=>contestImageInput.click());
 let contestPrizeImage='';
 contestImageInput.addEventListener('change',async()=>{
  const file=contestImageInput.files?.[0];
@@ -336,6 +343,7 @@ contestImageInput.addEventListener('change',async()=>{
   const image=await compressImage(file);
   if(image.length>550000){alert('Cette image est trop lourde après compression. Choisis une image plus petite.');return}
   contestPrizeImage=image;
+  addContestImageButton.textContent='+ Remplacer la photo du lot';
   document.getElementById('contestPrizePreview').innerHTML=`<img src="${image}" alt="Aperçu du lot du concours">`;
  }catch(error){alert('Impossible de lire cette image.');console.error('Lecture de la photo du concours :',error)}
 });
@@ -349,6 +357,7 @@ document.getElementById('publishContest').addEventListener('click',()=>{
  document.getElementById('contestDescription').value='';
  document.getElementById('contestWinnerCount').value='1';
  contestPrizeImage='';
+ addContestImageButton.textContent='+ Ajouter une photo du lot';
  document.getElementById('contestPrizePreview').replaceChildren();
  save();
  alert('Concours lancé !');

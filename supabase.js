@@ -46,7 +46,19 @@
   syncStatus.setAttribute('aria-label', 'État de synchronisation. Cliquer pour actualiser.');
   document.querySelector('.topbar')?.append(syncStatus);
   const footer = document.querySelector('footer');
-  if (footer) footer.innerHTML = '<span>Infinity Stream Manager</span> · Espace équipe synchronisé';
+  if (footer) footer.innerHTML = '<span>Infinity Stream Manager</span>';
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="discordPrompt" class="admin-gate hidden" role="dialog" aria-modal="true" aria-labelledby="discordPromptTitle" aria-describedby="discordPromptDescription">
+      <div class="admin-gate-card">
+        <button class="gate-close" id="dismissDiscordPrompt" type="button" aria-label="Fermer">×</button>
+        <h2 id="discordPromptTitle">Relier ton compte Discord</h2>
+        <p id="discordPromptDescription" class="muted">Autorise Discord pour afficher ta photo de profil sur le site. Tu peux passer cette étape et le faire plus tard dans Paramètres.</p>
+        <div id="discordPromptStatus" class="notice hidden" aria-live="polite"></div>
+        <button class="primary" id="confirmDiscordLink" type="button">Continuer avec Discord</button>
+        <button class="secondary" id="skipDiscordLink" type="button">Plus tard</button>
+      </div>
+    </div>
+  `);
 
   function setSyncStatus(text, state, detail = '') {
     syncStatus.textContent = text;
@@ -353,12 +365,35 @@
       return;
     }
     if (profile.discord_avatar) {
+      $('discordPrompt')?.classList.add('hidden');
       status.textContent = `Compte Discord lié${profile.discord_username ? ` : ${profile.discord_username}` : ''}. Ta photo s’affiche dans les concours.`;
       button.textContent = 'Reconnecter Discord';
     } else {
       status.textContent = 'Aucun compte Discord lié. Autorise Discord pour afficher ta photo de profil.';
       button.textContent = 'Lier mon compte Discord';
     }
+  }
+
+  function maybePromptDiscord(profile) {
+    if (profile.discord_avatar) return;
+    const promptKey = `infinity_discord_prompt_seen_${profile.id}`;
+    try {
+      if (localStorage.getItem(promptKey) === '1') return;
+    } catch (error) {
+      console.warn('Impossible de vérifier si la demande Discord a déjà été affichée :', error);
+    }
+    $('discordPrompt')?.classList.remove('hidden');
+  }
+
+  function dismissDiscordPrompt() {
+    if (cloudProfile?.id) {
+      try {
+        localStorage.setItem(`infinity_discord_prompt_seen_${cloudProfile.id}`, '1');
+      } catch (error) {
+        console.warn('Impossible d’enregistrer le choix de liaison Discord :', error);
+      }
+    }
+    $('discordPrompt')?.classList.add('hidden');
   }
 
   function showAuth(message, color) {
@@ -378,6 +413,8 @@
     $('appShell').classList.remove('hidden');
     updateDiscordSettings(toMember(profile));
     save();
+    document.querySelector('.tab[data-tab="accueil"]')?.click();
+    maybePromptDiscord(profile);
   }
 
   async function getProfile(userId) {
@@ -401,14 +438,14 @@
     return text;
   }
 
-  $('discordLinkBtn').addEventListener('click', async () => {
+  async function startDiscordLink(button, status) {
     if (!cloudProfile) {
-      $('discordLinkStatus').textContent = 'Connecte-toi au site avant de lier Discord.';
+      status.textContent = 'Connecte-toi au site avant de lier Discord.';
       return;
     }
-    const button = $('discordLinkBtn');
     button.disabled = true;
-    $('discordLinkStatus').textContent = 'Ouverture sécurisée de Discord...';
+    status.classList.remove('hidden');
+    status.textContent = 'Ouverture sécurisée de Discord...';
     try {
       const { error } = await client.auth.linkIdentity({
         provider: 'discord',
@@ -416,11 +453,18 @@
       });
       if (error) throw error;
     } catch (error) {
-      $('discordLinkStatus').textContent = 'Impossible de lier Discord : ' + profileError(error);
+      status.textContent = 'Impossible de lier Discord : ' + profileError(error);
       button.disabled = false;
       console.error('Échec de la liaison Discord :', error);
     }
-  });
+  }
+
+  $('discordLinkBtn').addEventListener('click', () =>
+    startDiscordLink($('discordLinkBtn'), $('discordLinkStatus')));
+  $('confirmDiscordLink').addEventListener('click', () =>
+    startDiscordLink($('confirmDiscordLink'), $('discordPromptStatus')));
+  $('dismissDiscordPrompt').addEventListener('click', dismissDiscordPrompt);
+  $('skipDiscordLink').addEventListener('click', dismissDiscordPrompt);
 
   async function activateUser(userId, adminOnly = false) {
     let profile;
