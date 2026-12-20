@@ -122,3 +122,140 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f6fb;
+  --side: #ffffff;
+  --s1: #ffffff;
+  --s2: #eef2f8;
+  --line: #dce3ee;
+  --line2: #c8d2e2;
+  --tx: #172033;
+  --mu: #536176;
+  --bl: #315eea;
+  --bh: #244bc7;
+  --bs: #e7edff;
+  --bb: #b6c7ff;
+}
+
+html[data-theme="light"] body {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+html[data-theme="light"] .topbar {
+  background: #fffffff0;
+}
+
+html[data-theme="light"] .tab {
+  color: #536176;
+}
+
+html[data-theme="light"] .tab.active {
+  color: #172033;
+}
+
+html[data-theme="light"] .tab.active svg {
+  color: var(--bl);
+}
+
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+  background: #ffffff;
+  color: var(--tx);
+}
+
+html[data-theme="light"] .chat-feed,
+html[data-theme="light"] .seg,
+html[data-theme="light"] .rank-tabs {
+  background: #edf1f7;
+}
+
+html[data-theme="light"] .auth-points {
+  color: #39465b;
+}
+
+html[data-theme="light"] footer {
+  color: #68758a;
+}
+
+.settings-choice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.settings-choice {
+  min-height: 74px;
+  padding: 14px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--s2);
+  color: var(--tx);
+  text-align: left;
+}
+
+.settings-choice[aria-pressed="true"] {
+  border-color: var(--bl);
+  box-shadow: 0 0 0 2px var(--bb);
+}
+
+.settings-choice strong,
+.settings-choice span {
+  display: block;
+}
+
+.settings-choice span {
+  margin-top: 4px;
+  color: var(--mu);
+  font-size: 13px;
+}
+
+.settings-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--tx);
+  cursor: pointer;
+}
+
+.settings-toggle:last-child {
+  border-bottom: 0;
+}
+
+.settings-toggle input {
+  width: 20px;
+  min-height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--bl);
+  flex: none;
+}
+
+.settings-toggle strong,
+.settings-toggle span {
+  display: block;
+}
+
+.settings-toggle span {
+  margin-top: 3px;
+  color: var(--mu);
+  font-size: 13px;
+}
+
+html[data-text-size="large"] :is(p, small, label, button, input, select, textarea, .tab, .muted, .empty, .hint, .entry, .rank, .pill, .notice, .chat-meta, .chat-text, .auth-status, .auth-points, .online-pill, .topbar h1, .topbar p, .stat-card small) {
+  font-size: 1.08em;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

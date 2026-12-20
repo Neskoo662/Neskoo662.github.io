@@ -29,3 +29,7 @@ La clé publishable Supabase présente dans `supabase.js` est prévue pour être
 Après la mise à jour du site, exécute à nouveau le fichier `supabase.sql` dans le SQL Editor Supabase. Il ajoute les règles de partage et de sécurité sans supprimer les profils déjà créés. Les membres approuvés pourront ensuite voir les activités, annonces et messages de l’équipe. Un indicateur en haut du site montre si les données sont synchronisées ; clique dessus pour actualiser.
 
 La branche GitHub `backup-before-site-improvements` conserve la version du site d’avant ces améliorations.
+
+## Paramètres d’affichage
+
+L’onglet **Paramètres** permet à chaque membre de choisir le thème clair ou sombre, d’agrandir les textes et de réduire les animations. Ces préférences sont enregistrées séparément sur son appareil.
