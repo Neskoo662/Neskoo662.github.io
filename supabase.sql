@@ -14,7 +14,9 @@ create table if not exists public.profiles (
     'CM confirmé',
     'Référent CM',
     'Gérant communication',
-    'Administrateur streamer cm'
+    'Administrateur streamer cm',
+    'Fondateur',
+    'Neskoo'
   )),
   role_status text not null default 'pending'
     check (role_status in ('pending', 'approved', 'rejected')),
@@ -106,8 +108,14 @@ create trigger create_infinity_profile
 -- Après la première inscription avec ton pseudo, remplace TON_PSEUDO ci-dessous
 -- par ton pseudo et exécute cette requête pour obtenir les droits administrateur.
 -- update public.profiles
--- set is_admin = true, role_status = 'approved', role = 'Administrateur streamer cm'
+-- set is_admin = true, role_status = 'approved', role = 'Neskoo'
 -- where lower(pseudo) = lower('TON_PSEUDO');
+
+-- Le compte administrateur principal reçoit le rôle Neskoo.
+update public.profiles
+set role = 'Neskoo',
+    role_status = 'approved'
+where is_admin = true;
 
 -- Donnees partagees du site : activites, annonces et messages.
 create table if not exists public.team_records (
@@ -157,7 +165,7 @@ as $$
     where id = (select auth.uid())
       and (
         is_admin = true
-        or (role_status = 'approved' and role ilike '%gérant%')
+        or (role_status = 'approved' and role in ('Gérant communication', 'Fondateur', 'Neskoo'))
       )
   );
 $$;
@@ -186,7 +194,7 @@ as $$
       and (p.is_admin = true or p.role_status = 'approved')
       and (
         p.is_admin = true
-        or p.role ilike '%gérant%'
+        or p.role in ('Gérant communication', 'Fondateur', 'Neskoo')
         or (
           record_kind = 'activity'
           and (record_owner = p.id or record_status = 'validé')
@@ -204,7 +212,8 @@ as $$
           and (
             (record_data ->> 'room' = 'streamer' and p.role ilike '%streamer%')
             or (record_data ->> 'room' = 'cm' and p.role ilike '%cm%')
-            or (record_data ->> 'room' = 'haut' and p.role ilike '%référent%')
+            or (record_data ->> 'room' = 'haut' and
+              (p.role ilike '%référent%' or p.role in ('Gérant communication', 'Fondateur', 'Neskoo')))
             or (record_data ->> 'room' = 'mix' and
               (p.role ilike '%streamer%' or p.role ilike '%cm%'))
           )

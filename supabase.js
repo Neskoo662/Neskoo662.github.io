@@ -21,6 +21,8 @@
     'Référent CM',
     'Gérant communication'
   ];
+  const elevatedRoleOptions = ['Fondateur', 'Neskoo'];
+  const adminRoleOptions = [...roleOptions, 'Administrateur streamer cm', ...elevatedRoleOptions];
   let cloudProfile = null;
   let cloudLoad = null;
   let teamReady = false;
@@ -552,7 +554,7 @@
           : '<div class="empty">Aucune demande d’activité sur cet appareil.</div>');
 
       adminMembers.innerHTML = data.map((profile) =>
-        `<div class="entry"><strong>${esc(profile.pseudo)} — ${esc(profile.dept)}</strong><div class="muted">${esc(profile.tiktok)} · ${esc(profile.role_status)}${profile.is_admin ? ' · Administrateur' : ''}</div><label for="role-${profile.id}">Rôle</label><select id="role-${profile.id}" onchange="changeRole('${profile.id}',this.value)">${[...roleOptions, ...(profile.role === 'Administrateur streamer cm' ? ['Administrateur streamer cm'] : [])].map((role) => `<option ${profile.role === role ? 'selected' : ''}>${esc(role)}</option>`).join('')}</select>${!profile.is_admin ? `<button class="danger" onclick="expelMember('${profile.id}',this)">Retirer ce membre</button>` : ''}</div>`
+        `<div class="entry"><strong>${esc(profile.pseudo)} — ${esc(profile.dept)}</strong><div class="muted">${esc(profile.tiktok)} · ${esc(profile.role_status)}${profile.is_admin ? ' · Administrateur' : ''}</div><label for="role-${profile.id}">Rôle</label><select id="role-${profile.id}" onchange="changeRole('${profile.id}',this.value)">${adminRoleOptions.map((role) => `<option ${profile.role === role ? 'selected' : ''}>${esc(role)}</option>`).join('')}</select>${!profile.is_admin ? `<button class="danger" onclick="expelMember('${profile.id}',this)">Retirer ce membre</button>` : ''}</div>`
       ).join('') || '<div class="empty">Aucun profil.</div>';
     })().finally(() => { cloudLoad = null; });
     return cloudLoad;
@@ -590,7 +592,7 @@
   };
 
   window.changeRole = async (id, role) => {
-    if (!db.admin || ![...roleOptions, 'Administrateur streamer cm'].includes(role)) return;
+    if (!db.admin || !adminRoleOptions.includes(role)) return;
     const { error } = await client.from('profiles').update({ role }).eq('id', id);
     if (error) {
       alert('Échec du changement de rôle : ' + profileError(error));

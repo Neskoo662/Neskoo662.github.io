@@ -17,6 +17,7 @@ Site public : <https://neskoo662.github.io/>
        role = 'Administrateur streamer cm'
    where lower(pseudo) = lower('TON_PSEUDO');
    ```
+       Pour attribuer directement ton rôle propriétaire, remplace `Administrateur streamer cm` par `Neskoo`.
 
 6. Connecte-toi au site avec ce pseudo et son mot de passe, puis ouvre l’accès administration.
 
