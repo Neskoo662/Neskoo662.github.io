@@ -23,8 +23,274 @@
   ];
   let cloudProfile = null;
   let cloudLoad = null;
+  let teamReady = false;
+  let teamConnectionFailed = false;
+  let offlineWarningShown = false;
+  let teamRefresh = null;
+  let teamSync = null;
+  let teamSyncAgain = false;
+  let teamChannel = null;
+  let teamRefreshTimer = null;
+  let teamSessionVersion = 0;
+  let teamRefreshVersion = null;
+  const teamBaseline = new Map();
+  const syncStatus = document.createElement('button');
+  syncStatus.type = 'button';
+  syncStatus.className = 'sync-status';
+  syncStatus.dataset.state = 'loading';
+  syncStatus.textContent = 'Connexion...';
+  syncStatus.setAttribute('aria-live', 'polite');
+  syncStatus.title = 'Actualiser les données partagées';
+  syncStatus.setAttribute('aria-label', 'État de synchronisation. Cliquer pour actualiser.');
+  document.querySelector('.topbar')?.append(syncStatus);
+  const footer = document.querySelector('footer');
+  if (footer) footer.innerHTML = '<span>Infinity Stream Manager</span> · Espace équipe synchronisé';
+
+  function setSyncStatus(text, state, detail = '') {
+    syncStatus.textContent = text;
+    syncStatus.dataset.state = state;
+    syncStatus.title = detail || 'Clique pour actualiser les données partagées';
+  }
+
+  function recordKey(kind, id) {
+    return `${kind}:${id}`;
+  }
+
+  function resetTeamSession() {
+    teamSessionVersion += 1;
+    teamReady = false;
+    teamConnectionFailed = false;
+    offlineWarningShown = false;
+    clearTimeout(teamRefreshTimer);
+    teamBaseline.clear();
+    if (teamChannel) {
+      void client.removeChannel(teamChannel);
+      teamChannel = null;
+    }
+  }
+
+  function toRecordRow(kind, item) {
+    const key = recordKey(kind, item.id);
+    const previous = teamBaseline.get(key);
+    const ownerId = previous?.owner_id ||
+      (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.member || '')
+        ? item.member
+        : cloudProfile?.id);
+    const data = { ...item };
+    delete data.id;
+    delete data.status;
+    return {
+      id: item.id,
+      kind,
+      owner_id: ownerId,
+      data,
+      status: kind === 'activity' ? item.status : null
+    };
+  }
+
+  function currentTeamRows() {
+    return [
+      ...(db.activities || []).map((item) => toRecordRow('activity', item)),
+      ...(db.announcements || []).map((item) => toRecordRow('announcement', item)),
+      ...(db.messages || []).map((item) => toRecordRow('message', item))
+    ];
+  }
+
+  function rowSnapshot(row) {
+    return JSON.stringify(row);
+  }
+
+  async function syncTeamChanges() {
+    const currentRows = currentTeamRows();
+    const currentKeys = new Set(currentRows.map((row) => recordKey(row.kind, row.id)));
+
+    for (const [key, previous] of teamBaseline) {
+      if (currentKeys.has(key)) continue;
+      const { error } = await client.from('team_records').delete().eq('id', previous.id);
+      if (error) throw error;
+      teamBaseline.delete(key);
+    }
+
+    for (const row of currentRows) {
+      if (!row.owner_id) throw new Error('Profil propriétaire introuvable pour une donnée partagée.');
+      const key = recordKey(row.kind, row.id);
+      const previous = teamBaseline.get(key);
+      if (previous && rowSnapshot(previous) === rowSnapshot(row)) continue;
+
+      const { data, error } = await client
+        .from('team_records')
+        .upsert(row, { onConflict: 'id' })
+        .select('id,kind,owner_id,data,status')
+        .single();
+      if (error) throw error;
+
+      teamBaseline.set(key, data);
+      const items = row.kind === 'activity' ? db.activities
+        : row.kind === 'announcement' ? db.announcements
+          : db.messages;
+      const item = items.find((entry) => entry.id === row.id);
+      if (item) {
+        Object.assign(item, data.data, { id: data.id });
+        if (row.kind === 'activity') item.status = data.status;
+      }
+    }
+  }
+
+  function persistTeamData() {
+    if (!cloudProfile) return Promise.resolve();
+    if (!teamReady) {
+      if (teamConnectionFailed && !offlineWarningShown) {
+        offlineWarningShown = true;
+        alert('La synchronisation n’est pas encore active. Tes changements restent sur cet appareil jusqu’à ce que la connexion Supabase soit rétablie.');
+      }
+      return Promise.resolve();
+    }
+    if (teamSync) {
+      teamSyncAgain = true;
+      return teamSync;
+    }
+
+    teamSync = (async () => {
+      do {
+        teamSyncAgain = false;
+        setSyncStatus('Synchronisation...', 'loading');
+        await syncTeamChanges();
+      } while (teamSyncAgain);
+      setSyncStatus('Données à jour', 'ok', 'Les données sont partagées avec l’équipe.');
+    })().catch((error) => {
+      console.error('Échec de synchronisation des données :', error);
+      setSyncStatus('Erreur de synchro', 'error', error.message || 'Impossible de synchroniser les données.');
+      alert('Impossible de partager les dernières modifications : ' + profileError(error));
+    }).finally(() => {
+      teamSync = null;
+      if (teamSyncAgain) void persistTeamData();
+    });
+    return teamSync;
+  }
+
+  async function refreshTeamData() {
+    if (!cloudProfile) return;
+    if (teamSync) {
+      teamSyncAgain = true;
+      await teamSync;
+    }
+    if (!cloudProfile) return;
+    const sessionVersion = teamSessionVersion;
+    const profileId = cloudProfile.id;
+    if (teamRefresh && teamRefreshVersion === sessionVersion) return teamRefresh;
+
+    const refreshPromise = (async () => {
+      setSyncStatus('Chargement...', 'loading');
+      const cachedActivities = (db.activities || []).filter((item) => item.member === cloudProfile.id);
+      const cachedMessages = (db.messages || []).filter((item) =>
+        item.member === cloudProfile.id || (db.admin && item.member === 'admin'));
+      const cachedAnnouncements = (db.announcements || []).filter((item) =>
+        item.member === cloudProfile.id || (db.admin && item.member === 'admin'));
+      const [profilesResult, recordsResult] = await Promise.all([
+        client.from('profiles')
+          .select('id,pseudo,tiktok,dept,role,role_status,is_admin,created_at')
+          .order('created_at', { ascending: false }),
+        client.from('team_records')
+          .select('id,kind,owner_id,data,status')
+          .order('created_at', { ascending: true })
+      ]);
+      if (profilesResult.error) throw profilesResult.error;
+      if (recordsResult.error) throw recordsResult.error;
+      if (sessionVersion !== teamSessionVersion || cloudProfile?.id !== profileId) return;
+
+      const profiles = profilesResult.data.map(toMember);
+      if (!profiles.some((profile) => profile.id === cloudProfile.id)) {
+        profiles.unshift(toMember(cloudProfile));
+      }
+      db.members = profiles;
+      db.activities = [];
+      db.announcements = [];
+      db.messages = [];
+      teamBaseline.clear();
+      const loadedIds = { activity: new Set(), announcement: new Set(), message: new Set() };
+
+      for (const row of recordsResult.data) {
+        const item = { ...row.data, id: row.id };
+        if (row.kind === 'activity') {
+          item.member = row.owner_id;
+          item.status = row.status;
+          db.activities.push(item);
+          loadedIds.activity.add(row.id);
+        } else if (row.kind === 'announcement') {
+          db.announcements.push(item);
+          loadedIds.announcement.add(row.id);
+        } else if (row.kind === 'message') {
+          db.messages.push(item);
+          loadedIds.message.add(row.id);
+        }
+        teamBaseline.set(recordKey(row.kind, row.id), row);
+      }
+
+      const migrateCached = (kind, items, destination) => {
+        for (const item of items) {
+          if (!loadedIds[kind].has(item.id)) destination.push(item);
+        }
+      };
+      migrateCached('activity', cachedActivities, db.activities);
+      migrateCached('announcement', cachedAnnouncements, db.announcements);
+      migrateCached('message', cachedMessages, db.messages);
+
+      teamReady = true;
+      teamConnectionFailed = false;
+      offlineWarningShown = false;
+      try {
+        localStorage.setItem(KEY, JSON.stringify(Object.assign({}, db, { admin: false })));
+      } catch (error) {
+        console.error('Impossible de mettre en cache les données partagées :', error);
+      }
+      setSyncStatus('Données à jour', 'ok', 'Les données sont partagées avec l’équipe.');
+      render();
+      if (cachedActivities.length || cachedAnnouncements.length || cachedMessages.length) {
+        void persistTeamData();
+      }
+      if (!teamChannel) {
+        teamChannel = client.channel('infinity-team-records')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'team_records' }, scheduleTeamRefresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, scheduleTeamRefresh)
+          .subscribe();
+      }
+    })().catch((error) => {
+      if (sessionVersion !== teamSessionVersion || cloudProfile?.id !== profileId) return;
+      teamReady = false;
+      teamConnectionFailed = true;
+      setSyncStatus('Hors connexion', 'error', error.message || 'Impossible de charger les données partagées.');
+      throw error;
+    }).finally(() => {
+      if (teamRefreshVersion === sessionVersion) {
+        teamRefresh = null;
+        teamRefreshVersion = null;
+      }
+    });
+    teamRefresh = refreshPromise;
+    teamRefreshVersion = sessionVersion;
+    return refreshPromise;
+  }
+
+  function scheduleTeamRefresh() {
+    clearTimeout(teamRefreshTimer);
+    teamRefreshTimer = setTimeout(() => {
+      if (teamSync) return scheduleTeamRefresh();
+      void refreshTeamData().catch((error) => console.error('Actualisation des données impossible :', error));
+    }, 350);
+  }
+
+  syncStatus.addEventListener('click', () => {
+    void refreshTeamData().catch((error) => {
+      console.error('Actualisation des données impossible :', error);
+      alert('Impossible d’actualiser les données : ' + profileError(error));
+    });
+  });
+  window.addEventListener('focus', scheduleTeamRefresh);
+  window.setInterval(scheduleTeamRefresh, 30000);
+  window.persistTeamData = persistTeamData;
+
   const signupNotice = document.querySelector('#signupCard .notice');
-  if (signupNotice) signupNotice.textContent = 'Les demandes de compte sont enregistrées dans la base Supabase de l’équipe.';
+  if (signupNotice) signupNotice.textContent = 'Les demandes et les données de l’équipe sont partagées en ligne.';
 
   async function pseudoEmail(pseudo) {
     const bytes = new TextEncoder().encode(pseudo.trim().normalize('NFKC').toLocaleLowerCase('fr'));
@@ -54,6 +320,7 @@
   }
 
   function showApp(profile) {
+    if (cloudProfile?.id !== profile.id) resetTeamSession();
     cloudProfile = profile;
     db.admin = Boolean(profile.is_admin);
     db.current = db.admin ? null : profile.id;
@@ -78,6 +345,7 @@
     const text = error && error.message ? error.message : 'Erreur Supabase inconnue.';
     if (/Invalid login credentials/i.test(text)) return 'Pseudo ou mot de passe incorrect.';
     if (/User already registered/i.test(text)) return 'Ce pseudo existe déjà.';
+    if (/team_records|is_site_member|can_read_team_record/i.test(text)) return 'Le partage des données doit être activé : exécute le fichier supabase.sql dans Supabase.';
     if (/profiles|schema cache|relation/i.test(text)) return 'La base Supabase n’est pas encore configurée. Exécute le fichier supabase.sql dans Supabase.';
     if (/email.*confirm|confirm.*email/i.test(text)) return 'Désactive la confirmation par e-mail dans Supabase : les comptes utilisent un pseudo sans adresse e-mail.';
     return text;
@@ -105,6 +373,12 @@
     }
 
     showApp(profile);
+    try {
+      await refreshTeamData();
+    } catch (error) {
+      console.error('Les données partagées sont indisponibles :', error);
+      alert('Connexion réussie, mais les données partagées ne sont pas encore disponibles. Vérifie le badge en haut du site.');
+    }
     if (db.admin) {
       document.querySelectorAll('.tab').forEach((tab) => tab.classList.remove('active'));
       document.querySelectorAll('.view').forEach((view) => view.classList.toggle('hidden', view.id !== 'admin'));
@@ -229,10 +503,12 @@
   });
 
   $('switchprofile').onclick = async () => {
+    if (teamSync) await teamSync;
     const { error } = await client.auth.signOut();
     db.current = null;
     db.admin = false;
     cloudProfile = null;
+    resetTeamSession();
     try { sessionStorage.removeItem('infinity_admin'); } catch {}
     showAuth(error ? 'Déconnexion Supabase impossible : ' + profileError(error) : 'Tu es déconnecté.');
     closeNav();

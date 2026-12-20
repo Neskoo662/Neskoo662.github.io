@@ -23,3 +23,9 @@ Site public : <https://neskoo662.github.io/>
 La clé publishable Supabase présente dans `supabase.js` est prévue pour être publique ; les accès sont contrôlés par les règles de `supabase.sql`. N’ajoute jamais de clé `service_role` ou `sb_secret` au site.
 
 **Important :** une clé secrète Supabase a été partagée dans une conversation. Révoque-la dans **Project Settings → API Keys** et crée-en une nouvelle. Le site n’en a pas besoin.
+
+## Partager les activités, annonces et messages
+
+Après la mise à jour du site, exécute à nouveau le fichier `supabase.sql` dans le SQL Editor Supabase. Il ajoute les règles de partage et de sécurité sans supprimer les profils déjà créés. Les membres approuvés pourront ensuite voir les activités, annonces et messages de l’équipe. Un indicateur en haut du site montre si les données sont synchronisées ; clique dessus pour actualiser.
+
+La branche GitHub `backup-before-site-improvements` conserve la version du site d’avant ces améliorations.
