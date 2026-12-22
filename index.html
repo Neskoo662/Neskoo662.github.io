@@ -433,7 +433,6 @@ const ROOM_INFO={streamer:'Salon réservé aux membres de l’équipe Streamer.'
 const ROOM_DENY={streamer:'Ce salon est réservé aux membres Streamer',cm:'Ce salon est réservé aux membres CM',haut:'Ce salon est réservé aux fondateurs, à Neskoo, aux gérants et aux référents',mix:'Ce salon est réservé aux Streamers et aux CM'};
 function roomOk(m,r){if(!m)return false;if(m.id==='admin'||isElevatedRole(m))return true;if(r==='streamer')return isStreamer(m);if(r==='cm')return isCm(m);if(r==='haut')return /gérant|référent/i.test(m.role);return /streamer|cm|gérant/i.test(m.role)}
 function syncRooms(){const m=me(),b=[...document.querySelectorAll('[data-room]')];b.forEach(x=>x.classList.toggle('hidden',!roomOk(m,x.dataset.room)));if(m&&!roomOk(m,activeRoom)){const f=b.find(x=>roomOk(m,x.dataset.room));if(f)activeRoom=f.dataset.room}}
-
 render();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
